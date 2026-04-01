@@ -1,0 +1,79 @@
+@page "/issues"
+
+@inject IssueService.IssueServiceClient IssueClient
+@inject NavigationManager Nav
+
+<PageTitle>課題一覧</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">課題一覧</h1>
+    <button class="btn btn-primary" @onclick='() => Nav.NavigateTo("/issues/create")'>課題登録</button>
+</div>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (issues == null)
+{
+    <p><em>読み込み中...</em></p>
+}
+else if (issues.Count == 0)
+{
+    <p>課題が登録されていません。</p>
+}
+else
+{
+    <table class="table table-hover table-striped">
+        <thead class="table-dark">
+            <tr>
+                <th>記入者氏名</th>
+                <th>登録日時</th>
+                <th>カテゴリ名</th>
+                <th>課題タイトル</th>
+                <th>現在の状況</th>
+                <th>解決担当者名</th>
+                <th>最終結果日時</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var issue in issues)
+            {
+                <tr @onclick='() => Nav.NavigateTo($"/issues/{issue.Id}")' style="cursor: pointer;">
+                    <td>@issue.AuthorName</td>
+                    <td>@FormatDateTime(issue.CreatedAt)</td>
+                    <td>@issue.Category</td>
+                    <td>@issue.Title</td>
+                    <td>@IssueStatusHelper.GetDisplayName(issue.Status)</td>
+                    <td>@issue.ResolverName</td>
+                    <td>@(issue.ResolvedAt != null ? FormatDateTime(issue.ResolvedAt) : "")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<IssueDto>? issues;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var reply = await IssueClient.GetAllAsync(new GetAllRequest());
+            issues = [.. reply.Issues];
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"データの取得中にエラーが発生しました: {ex.Message}";
+            issues = [];
+        }
+    }
+
+    private static string FormatDateTime(Timestamp? ts)
+    {
+        if (ts is null) return "";
+        return ts.ToDateTime().ToLocalTime().ToString("yyyy/MM/dd HH:mm");
+    }
+}

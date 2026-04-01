@@ -1,0 +1,87 @@
+@page "/issues/create"
+
+@inject IssueService.IssueServiceClient IssueClient
+@inject NavigationManager Nav
+@inject IJSRuntime JSRuntime
+
+<PageTitle>課題新規登録</PageTitle>
+
+<h1>課題新規登録</h1>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<EditForm Model="formModel" OnValidSubmit="HandleSubmit">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">記入者氏名 <span class="text-danger">*</span></label>
+        <InputText class="form-control" @bind-Value="formModel.AuthorName" />
+        <ValidationMessage For="() => formModel.AuthorName" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">カテゴリ名</label>
+        <InputText class="form-control" @bind-Value="formModel.Category" />
+        <ValidationMessage For="() => formModel.Category" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">課題タイトル <span class="text-danger">*</span></label>
+        <InputText class="form-control" @bind-Value="formModel.Title" />
+        <ValidationMessage For="() => formModel.Title" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-bold">課題の文面 <span class="text-danger">*</span></label>
+        <InputTextArea class="form-control" @bind-Value="formModel.Description" rows="6" />
+        <ValidationMessage For="() => formModel.Description" class="text-danger" />
+    </div>
+
+    <div class="mt-3">
+        <button type="submit" class="btn btn-primary">登録</button>
+        <button type="button" class="btn btn-secondary ms-2" @onclick='() => Nav.NavigateTo("/issues")'>戻る</button>
+    </div>
+</EditForm>
+
+@code {
+    private CreateIssueFormModel formModel = new();
+    private string? errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var savedName = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", "authorName");
+            if (!string.IsNullOrEmpty(savedName))
+            {
+                formModel.AuthorName = savedName;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        errorMessage = null;
+        try
+        {
+            var request = new CreateIssueRequest
+            {
+                AuthorName = formModel.AuthorName,
+                Category = formModel.Category ?? "",
+                Title = formModel.Title,
+                Description = formModel.Description,
+            };
+            await IssueClient.CreateAsync(request);
+            await JSRuntime.InvokeVoidAsync("localStorage.setItem", "authorName", formModel.AuthorName);
+            Nav.NavigateTo("/issues");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"登録中にエラーが発生しました: {ex.Message}";
+        }
+    }
+}
